@@ -1,0 +1,148 @@
+version: '3.8'
+
+services:
+  # ================================
+  # GitLab - Source Control
+  # ================================
+  gitlab:
+    image: gitlab/gitlab-ce:${GITLAB_VERSION:-latest}
+    container_name: gitlab
+    hostname: ${GITLAB_HOST:-gitlab.local}
+    profiles: ["gitlab", "all"]
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://${DOMAIN:-localhost}:${GITLAB_PORT:-8880}'
+        gitlab_rails['gitlab_shell_ssh_port'] = ${GITLAB_SSH_PORT:-2222}
+        nginx['listen_port'] = ${GITLAB_PORT:-8880}
+        nginx['listen_https'] = false
+        prometheus_monitoring['enable'] = false
+        puma['worker_processes'] = 2
+        postgresql['shared_buffers'] = "256MB"
+    ports:
+      - "${GITLAB_PORT:-8880}:${GITLAB_PORT:-8880}"
+      - "${GITLAB_SSH_PORT:-2222}:22"
+    volumes:
+      - gitlab-config:/etc/gitlab
+      - gitlab-logs:/var/log/gitlab
+      - gitlab-data:/var/opt/gitlab
+    networks:
+      - ops-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:${GITLAB_PORT:-8880}/-/health"]
+      interval: 60s
+      timeout: 30s
+      retries: 10
+
+  # ================================
+  # Jenkins - CI/CD
+  # ================================
+  jenkins:
+    image: jenkins/jenkins:${JENKINS_VERSION:-lts-jdk17}
+    container_name: jenkins
+    profiles: ["jenkins", "all"]
+    restart: unless-stopped
+    ports:
+      - "${JENKINS_PORT:-8080}:8080"
+      - "${JENKINS_AGENT_PORT:-50000}:50000"
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - JAVA_OPTS=-Xmx1g -Xms512m
+    volumes:
+      - jenkins-data:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - ops-network
+
+  # ================================
+  # ELK Stack - Logging
+  # ================================
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTICSEARCH_VERSION:-8.11.0}
+    container_name: elasticsearch
+    profiles: ["elk", "all"]
+    restart: always
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=true
+      - ELASTIC_PASSWORD=${ELASTICSEARCH_PASSWORD:-changeme}
+      - "ES_JAVA_OPTS=-Xms${ELASTICSEARCH_MEMORY:-512m} -Xmx${ELASTICSEARCH_MEMORY:-512m}"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+    networks:
+      - ops-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200 >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${KIBANA_VERSION:-8.11.0}
+    container_name: kibana
+    profiles: ["elk", "all"]
+    restart: always
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - ELASTICSEARCH_USERNAME=elastic
+      - ELASTICSEARCH_PASSWORD=${ELASTICSEARCH_PASSWORD:-changeme}
+    ports:
+      - "5601:5601"
+    networks:
+      - ops-network
+
+  # ================================
+  # Monitoring Stack
+  # ================================
+  prometheus:
+    image: prom/prometheus:${PROMETHEUS_VERSION:-v2.47.0}
+    container_name: prometheus
+    profiles: ["monitor", "all"]
+    restart: always
+    volumes:
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - ops-network
+
+  grafana:
+    image: grafana/grafana:${GRAFANA_VERSION:-10.2.0}
+    container_name: grafana
+    profiles: ["monitor", "all"]
+    restart: always
+    depends_on:
+      - prometheus
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin123}
+    volumes:
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - ops-network
+
+networks:
+  ops-network:
+    driver: bridge
+    name: ops-network
+
+volumes:
+  gitlab-config:
+  gitlab-logs:
+  gitlab-data:
+  jenkins-data:
+  es-data:
+  prom-data:
+  grafana-data:

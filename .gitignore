@@ -1,0 +1,96 @@
+# Jenkins
+*.war
+secrets/
+.jenkins/
+
+# GitLab data (if using local paths)
+# gitlab/
+gitlab-data/
+gitlab-config/
+gitlab-logs/
+
+# PowerShell
+*.ps1xml
+
+# Docker
+.docker/
+
+# Environment files
+.env
+.env.*
+!env.example.txt
+
+# Logs
+*.log
+logs/
+
+# Backup files
+*.bak
+*.backup
+backup/
+*.old
+
+# IDE
+.idea/
+.cursor/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Maven
+target/
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# Gradle
+.gradle/
+build/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
+
+# Test outputs
+coverage/
+test-results/
+junit*.xml
+
+# Build artifacts
+dist/
+out/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# SSH keys (never commit these!)
+*.pem
+*.key
+id_rsa
+id_rsa.pub
+id_ed25519
+id_ed25519.pub
+
